@@ -245,6 +245,28 @@ export const TEMPLATES: TemplateMeta[] = [
       skills: 'side',
     },
   },
+  {
+    id: 'classic',
+    name: 'Classic',
+    description: 'Times-style serif: name, stacked contacts and a round photo, bold ruled headings, company and dates on one line, bold skill and language labels.',
+    layout: 'single',
+    summaryTitle: true,
+    style: {
+      ...base,
+      accent: '#000000',
+      text: '#000000',
+      font: 'Tinos',
+      fontSize: 10,
+      lineHeight: 1.18,
+      marginX: 17,
+      marginY: 11,
+      sectionGap: 10,
+      itemGap: 3,
+      photoSize: 120,
+      showIcons: false,
+    },
+    placement: {},
+  },
 ]
 
 export const TEMPLATE_MAP = Object.fromEntries(TEMPLATES.map((t) => [t.id, t])) as Record<TemplateId, TemplateMeta>

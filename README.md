@@ -42,7 +42,7 @@ Six designs. Fonts, colours and spacing follow the CV until you change them.
 
 ## CV templates
 
-Nine templates on a live A4 page.
+Ten templates on a live A4 page. The newest, Classic, is a Times-style CV with the contacts stacked beside a round photo, the company and dates on one line and bold labels for skill groups and languages.
 
 ![CV templates](.github/readme/templates.gif)
 
@@ -119,7 +119,7 @@ Motion effects can be switched off in the same window, and stay off when the sys
 
 ## Features
 
-- CV editor, 9 templates, A4 preview, PDF export
+- CV editor, 10 templates, A4 preview, PDF export
 - My CVs and My Cover Letters in one layout: the list, the editor and the A4 page. Ctrl+B (⌘B on a Mac) hides the list, also when the browser or the system has its own use for the keys
 - English, French and German versions of each CV
 - Knowledge base of projects, skills and facts

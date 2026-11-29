@@ -156,7 +156,7 @@ export interface ResumeContent {
   sections: Section[]
 }
 
-export type TemplateId = 'signature' | 'atlantic' | 'mercury' | 'steady' | 'serif' | 'leaves' | 'executive' | 'latex' | 'scholar'
+export type TemplateId = 'signature' | 'atlantic' | 'mercury' | 'steady' | 'serif' | 'leaves' | 'executive' | 'latex' | 'scholar' | 'classic'
 
 export interface ResumeStyle {
   accent: string

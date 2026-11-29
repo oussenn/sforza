@@ -918,3 +918,117 @@
   border-radius: 50%;
   background: currentColor;
 }
+
+/* ======================================================================== */
+/* Classic                                                                   */
+/* ======================================================================== */
+
+.tpl-classic {
+  padding: var(--my) var(--mx) calc(var(--my) * 0.85);
+  --lh: calc(1.2 * var(--lhr, 1.2) / 1.2);
+}
+
+/* Name and headline, contacts one per line, round photo */
+.cl-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.4em;
+}
+
+.cl-id {
+  flex: 0 0 47%;
+  min-width: 0;
+}
+
+.cl-name {
+  margin: 0;
+  font-size: 2.35em;
+  line-height: 1.05;
+  font-weight: 700;
+}
+
+.cl-headline {
+  margin-top: 0.45em;
+  line-height: var(--lh);
+}
+
+.cl-contacts {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  line-height: calc(1.55 * var(--lhr, 1.2) / 1.2);
+}
+
+.cl-photo {
+  flex-shrink: 0;
+  width: var(--photo);
+  height: var(--photo);
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.cl-section {
+  margin-top: var(--sgap);
+}
+
+.cl-heading {
+  margin: 0 0 0.25em;
+  padding-bottom: 0.08em;
+  border-bottom: 0.6pt solid #8a8a8a;
+  font-size: 1em;
+  line-height: var(--lh);
+  font-weight: 700;
+}
+
+.tpl-classic .cl-summary {
+  line-height: var(--lh);
+}
+
+.cl-entries,
+.cl-lines {
+  display: flex;
+  flex-direction: column;
+  line-height: var(--lh);
+}
+
+.cl-entry + .cl-entry {
+  margin-top: calc(0.15em * var(--igapn, 3) / 3);
+}
+
+.cl-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1em;
+}
+
+.cl-row > em,
+.cl-row > :last-child:not(:first-child) {
+  flex-shrink: 0;
+  text-align: right;
+}
+
+.cl-sub {
+  font-style: italic;
+}
+
+.tpl-classic .cl-desc {
+  line-height: var(--lh);
+}
+
+.tpl-classic .cl-desc .rt-li {
+  padding-left: 1.05em;
+}
+
+.tpl-classic .cl-desc .rt-li::before {
+  width: 0.3em;
+  height: 0.3em;
+  margin: calc(0.5em - 0.15em) 0 0 -0.75em;
+}
+
+.cl-langs {
+  margin: 0;
+  line-height: var(--lh);
+}

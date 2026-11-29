@@ -10,6 +10,7 @@ import Leaves from './Leaves'
 import Executive from './Executive'
 import Latex from './Latex'
 import Scholar from './Scholar'
+import Classic from './Classic'
 import './base.css'
 import './signature.css'
 import './generic.css'
@@ -25,4 +26,5 @@ export const TEMPLATE_COMPONENTS: Record<TemplateId, ComponentType<TemplateProps
   executive: Executive,
   latex: Latex,
   scholar: Scholar,
+  classic: Classic,
 }
