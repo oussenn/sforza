@@ -1,7 +1,7 @@
 import { blankMaster } from '@shared/seed'
 import { cleanAppearance, type AccountAppearance } from '@shared/appearance'
 import type { Application, Board, BoardColumn, ChangeStamps, Library, Resume, SearchProfile, Stage } from '@shared/types'
-import { applicationWithoutEmDashes, baseStage, cleanBoard, cleanLibrary, cleanSearchProfile, cvWithoutEmDashes, defaultSearchProfile, isCustomStage, placeStage, uid } from '@shared/utils'
+import { applicationWithoutEmDashes, baseStage, cleanBoard, cleanLibrary, cleanSearchProfile, cvWithoutEmDashes, defaultSearchProfile, isCustomStage, placeStage, trackSentLetters, uid } from '@shared/utils'
 import { primaryUser } from './auth'
 import { ACCESS_SCHEMA } from './access'
 import { DEMO_SCHEMA, isDemoOwner } from './demo'
@@ -352,6 +352,10 @@ export async function getApplication(s: Store, id: string): Promise<Application 
  * the Drafts column of its language); the card passed in is changed to match, so callers answer with the real stage.
  */
 export async function putApplication(s: Store, app: Application): Promise<void> {
+  // A sent card keeps what was sent (sentLetters) and logs every later change to its letters.
+  const tracked = trackSentLetters(await getApplication(s, app.id), app, new Date().toISOString())
+  app.sentLetters = tracked.sentLetters
+  app.letterLog = tracked.letterLog
   if (baseStage(app.stage) === app.stage || baseStage(app.stage) === 'draft') {
     const to = placeStage(app.stage, app.lang, await getBoard(s))
     if (to !== app.stage) {

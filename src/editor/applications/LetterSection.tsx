@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Copy, Download, Eye, Loader2, Mail, PenLine, RefreshCw, Trash2, TriangleAlert, WandSparkles } from 'lucide-react'
+import { Copy, Download, Eye, Loader2, Mail, PenLine, RefreshCw, Send, Trash2, TriangleAlert, Undo2, WandSparkles } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Application, CoverLetter, Lang, Resume } from '@shared/types'
 import { LANG_LABELS, LANGS, LETTER_LAYOUT_LABELS, LETTER_LAYOUTS } from '@shared/types'
-import { ENCLOSURES, LETTER_FRAME, letterLayoutOf, letterPersonal, letterStyleOf } from '@shared/utils'
+import { ENCLOSURES, LETTER_FRAME, letterLayoutOf, letterPersonal, letterStyleOf, sentLetterState } from '@shared/utils'
 import { InfoTip } from '@/components/InfoTip'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -153,6 +153,18 @@ export default function LetterSection({
         </div>
       </div>
 
+      <SentNote app={app} lang={lang} onRestore={() => {
+        const sent = app.sentLetters?.[lang]
+        if (sent) {
+          update(app.id, (d) => {
+            const current = d.letters?.[lang]
+            const base = current ?? { date: sent.at, notes: '', enclosures: ENCLOSURES[lang].default }
+            d.letters = { ...d.letters, [lang]: { ...base, subject: sent.subject, recipient: sent.recipient, body: sent.body, updatedAt: new Date().toISOString() } }
+          })
+          toast.success('Sent version restored')
+        }
+      }} />
+
       {!letter ? (
         <div className="grid gap-2">
           <p className="text-muted-foreground text-xs">
@@ -275,6 +287,37 @@ export default function LetterSection({
         </>
       )}
       {letter && !inlinePreview && <LetterPreview open={preview} onOpenChange={setPreview} app={app} letter={letter} lang={lang} />}
+    </div>
+  )
+}
+
+/** Whether this letter is the one that was sent: kept by the server when the card was first sent, later edits logged. */
+function SentNote({ app, lang, onRestore }: { app: Application; lang: Lang; onRestore: () => void }) {
+  const state = sentLetterState(app, lang)
+  if (!state) return null
+  const sentOn = app.sentLetters?.[lang]?.at ?? app.appliedOn
+  const last = [...(app.letterLog ?? [])].reverse().find((e) => e.lang === lang)
+  const when = (iso: string | undefined) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '')
+  if (state === 'sent') {
+    return (
+      <p className="text-muted-foreground bg-background flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs">
+        <Send className="size-3.5 shrink-0" /> Sent{sentOn ? ` on ${when(sentOn)}` : ''}: this is the letter as it was sent.
+      </p>
+    )
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 px-2.5 py-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+      <TriangleAlert className="size-3.5 shrink-0" />
+      <span className="flex-1">
+        {state === 'added'
+          ? `Written after the application was sent${last ? ` (${when(last.at)})` : ''}: not part of what was sent.`
+          : `Sent${sentOn ? ` on ${when(sentOn)}` : ''}, edited after sending${last ? ` (${when(last.at)})` : ''}. The sent version is kept.`}
+      </span>
+      {state === 'edited' && (
+        <Button size="sm" variant="outline" className="h-7" onClick={onRestore}>
+          <Undo2 /> Restore sent version
+        </Button>
+      )}
     </div>
   )
 }

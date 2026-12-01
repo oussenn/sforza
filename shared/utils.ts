@@ -11,8 +11,10 @@ import type {
   Lang,
   Library,
   LetterLayout,
+  LetterLogEntry,
   LetterStyle,
   Personal,
+  SentLetter,
   Placement,
   Resume,
   ResumeContent,
@@ -282,6 +284,52 @@ export function placeStage(stage: Stage, lang: Lang | null | undefined, board: B
 export function isUnsent(stage: Stage): boolean {
   const base = baseStage(stage)
   return base === 'saved' || base === 'draft'
+}
+
+type LetterText = Pick<CoverLetter, 'subject' | 'recipient' | 'body'>
+const sameText = (a: LetterText | undefined, b: LetterText | undefined): boolean =>
+  !!a && !!b && a.subject === b.subject && a.recipient === b.recipient && a.body === b.body
+
+/**
+ * Keeps what was sent: the first time a card is saved in a sent stage, its letters are copied to sentLetters (a card
+ * that was already sent before this existed keeps the letters it had); every later change to a letter is logged.
+ */
+export function trackSentLetters(prev: Application | null, incoming: Application, now: string): Application {
+  // Server-owned: what a client sends for these is ignored, the stored card's copy and log carry on.
+  const next: Application = { ...incoming, sentLetters: prev?.sentLetters, letterLog: prev?.letterLog }
+  if (isUnsent(next.stage)) return next
+  const wasSent = !!prev && !isUnsent(prev.stage)
+  let out = next
+  if (!next.sentLetters) {
+    const source = (wasSent ? prev!.letters : next.letters) ?? {}
+    const at = (wasSent ? prev!.appliedOn : next.appliedOn) || now.slice(0, 10)
+    const sentLetters: Partial<Record<Lang, SentLetter>> = {}
+    for (const l of Object.keys(source) as Lang[]) {
+      const x = source[l]
+      if (x) sentLetters[l] = { subject: x.subject, recipient: x.recipient, body: x.body, at }
+    }
+    out = { ...out, sentLetters }
+  }
+  if (!wasSent) return out
+  const log: LetterLogEntry[] = []
+  for (const l of new Set([...Object.keys(prev!.letters ?? {}), ...Object.keys(next.letters ?? {})]) as Set<Lang>) {
+    const before = prev!.letters?.[l]
+    const after = next.letters?.[l]
+    if (sameText(before, after) || (!before && !after)) continue
+    const sent = out.sentLetters?.[l]
+    const what: LetterLogEntry['what'] = !after ? 'removed' : sameText(after, sent) ? 'restored' : before || sent ? 'edited' : 'added'
+    log.push({ lang: l, at: now, what })
+  }
+  return log.length ? { ...out, letterLog: [...(out.letterLog ?? []), ...log].slice(-100) } : out
+}
+
+/** "sent": the letter is as it was sent; "edited": changed after sending; "added": written after sending; null: not sent. */
+export function sentLetterState(app: Application, lang: Lang): 'sent' | 'edited' | 'added' | null {
+  if (isUnsent(app.stage) || !app.sentLetters) return null
+  const sent = app.sentLetters[lang]
+  const now = app.letters?.[lang]
+  if (!sent) return now ? 'added' : null
+  return sameText(now, sent) ? 'sent' : 'edited'
 }
 
 /** Stages from which the application counts as sent and gets an applied date. */

@@ -21,6 +21,7 @@ import {
   isCustomStage,
   isStage,
   isUnsent,
+  sentLetterState,
   itemHead,
   jobSource,
   jobUrlKey,
@@ -327,6 +328,15 @@ async function needApplication(env: Env, id: unknown): Promise<Application> {
   const app = typeof id === 'string' ? await db.getApplication(env, id) : null
   if (!app) throw new ToolError(`Application "${String(id)}" not found. list_applications lists them.`)
   return app
+}
+
+/** The letters of a sent card stay as they were sent; agents never change them (the app logs edits the user makes). */
+function refuseSentLetters(app: Application): void {
+  if (!isUnsent(app.stage)) {
+    throw new ToolError(
+      `"${app.title}" at ${app.company} is ${stageLabel(app.stage)}: its letters were sent and stay as they are. For a new application to this posting, ask the user; never change what was sent.`,
+    )
+  }
 }
 
 function jobArg(v: unknown): TailorJob {
@@ -1871,6 +1881,7 @@ const TOOLS: Tool[] = [
     ),
     run: async (env, args, origin) => {
       const app = await needApplication(env, args.application_id)
+      refuseSentLetters(app)
       const lang = needLang(args.lang)
       const [master, library, linked, profile] = await Promise.all([
         masterResume(env),
@@ -2003,6 +2014,7 @@ const TOOLS: Tool[] = [
     ),
     run: async (env, args, origin) => {
       const app = await needApplication(env, args.application_id)
+      refuseSentLetters(app)
       const changes: string[] = []
       const problems: string[] = []
       if (args.template !== undefined) {
@@ -2049,7 +2061,9 @@ const TOOLS: Tool[] = [
     inputSchema: obj({ application_id: { type: 'string' }, lang: langSchema }, ['application_id', 'lang']),
     run: async (env, args, origin) => {
       const lang = needLang(args.lang)
-      const saved = await letterForApplication(env, await needApplication(env, args.application_id), lang, origin)
+      const app = await needApplication(env, args.application_id)
+      refuseSentLetters(app)
+      const saved = await letterForApplication(env, app, lang, origin)
       const letter = saved.letters![lang]!
       return { application_id: saved.id, language: lang, subject: letter.subject, body: letter.body, notes: letter.notes, pdf: await links(env, origin, 'letter', saved.id, lang) }
     },
@@ -2216,9 +2230,14 @@ const TOOLS: Tool[] = [
         letters: Object.fromEntries(
           LANGS.filter((l) => app.letters?.[l]).map((l) => {
             const letter = app.letters![l]!
-            return [l, { subject: letter.subject, recipient: letter.recipient, body: letter.body, notes: letter.notes, template: letterLayoutOf(letter, l), updated: letter.updatedAt }]
+            return [l, { subject: letter.subject, recipient: letter.recipient, body: letter.body, notes: letter.notes, template: letterLayoutOf(letter, l), updated: letter.updatedAt, sent_state: sentLetterState(app, l) }]
           }),
         ),
+        // sent cards: the letters as sent (kept unchanged) and every later change
+        ...(app.sentLetters && {
+          sent_letters: app.sentLetters,
+          letter_log: app.letterLog ?? [],
+        }),
         letter_style: letterStyleView(app.letterStyle),
         ai_checks: app.aiChecks ?? [],
         form_answers: app.formAnswers ?? [],

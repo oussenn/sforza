@@ -38,6 +38,8 @@ Both pages show the list, the editor and the A4 page side by side. Ctrl+B (⌘B 
 
 Six designs. Fonts, colours and spacing follow the CV until you change them.
 
+When a card moves to Applied, its letters are kept as they were sent. A sent letter shows "Sent on …"; if it is changed later, it shows "edited after sending" with the date, its language is marked on the board card, and "Restore sent version" brings the sent text back. Every change after sending is logged on the card, and agents connected over MCP can't change the letters of a sent card at all.
+
 ![Cover letter designs and colours](.github/readme/letters.gif)
 
 ## CV templates
@@ -130,6 +132,7 @@ Motion effects can be switched off in the same window, and stay off when the sys
 - Logo & signature letters: the company's logo beside the date (the card's logo, found from the posting) and your handwritten signature, uploaded once in the letter's Design panel and kept for all your letters; either can be turned off per card
 - One-page fit: tailored CVs fill one page and letters fit on one, from the AI buttons and the MCP tools alike
 - Your own AI for each account: Anthropic, OpenAI and Google Gemini API keys (any of them), the model picked automatically or by you, and the next key as backup when a call fails. Keys are stored encrypted and never shown again
+- Sent letters kept as sent: later edits are marked and logged, the sent text can be restored, and agents can't change them
 - Board with your own columns, form answers and AI-text checks; every column can be renamed or deleted, the built-in ones too (e.g. Draft for one Drafts column per language)
 - MCP server that can do everything the editor can
 - Themes: Standard, Sakura, Terminal, Space and your own three colours, each in light and dark, kept per account, with their own sounds and motion effects (falling petals, stars, glyphs, bursts on clicks and moved cards) that can be switched off
@@ -341,6 +344,8 @@ Tools:
 | Checks | `check_draft`, `check_ai_text`, `record_ai_check` |
 | Board | `list_applications`, `get_application`, `save_application`, `save_form_answers`, `delete_application`, `edit_board`, `get_download_links` |
 | App's AI | `tailor_cv_with_site_ai`, `translate_cv_with_site_ai`, `write_motivation_letter_with_site_ai` |
+
+The letter tools refuse a card that was already sent (Applied, Interview, Offer, Rejected). `get_application` shows each letter's `sent_state` (sent, edited, added) and, for a sent card, `sent_letters` and `letter_log`.
 
 Prompts: `job_hunt`, `draft_application`, `review_drafts`, `follow_up`, `build_knowledge_base`.
 

@@ -3,7 +3,7 @@ import { ArrowUpRight, CalendarClock, Download, Ellipsis, FileText, Import, Lang
 import { toast } from 'sonner'
 import type { Application, BoardColumn, BuiltinStage, Lang, ResumeMeta, Stage } from '@shared/types'
 import { LANG_LABELS, LANGS, STAGE_LABELS } from '@shared/types'
-import { baseStage, boardStages, isCustomStage, isUnsent, pdfFileName, placeStage } from '@shared/utils'
+import { baseStage, boardStages, isCustomStage, isUnsent, pdfFileName, placeStage, sentLetterState } from '@shared/utils'
 import { CompanyLogo } from '@/components/CompanyLogo'
 import { ScoreRing } from '@/components/ScoreRing'
 import { Button } from '@/components/ui/button'
@@ -510,13 +510,21 @@ function ApplicationCard({
                 type="button"
                 draggable={false}
                 onClick={() => openLetter(app.id, l)}
-                title={`Edit the ${l.toUpperCase()} letter${l === app.lang ? ' (send this one)' : ''}`}
+                title={
+                  sentLetterState(app, l) === 'edited'
+                    ? `The ${l.toUpperCase()} letter was edited after sending (the sent version is kept)`
+                    : sentLetterState(app, l) === 'added'
+                      ? `The ${l.toUpperCase()} letter was written after sending`
+                      : `Edit the ${l.toUpperCase()} letter${l === app.lang ? ' (send this one)' : ''}`
+                }
                 className={cn(
                   'hover:bg-foreground/10 hover:text-foreground rounded px-0.5 font-mono text-[10px]',
                   l === app.lang ? 'text-foreground font-semibold' : 'text-muted-foreground',
+                  ['edited', 'added'].includes(sentLetterState(app, l) ?? '') && 'text-amber-600 underline decoration-dotted dark:text-amber-400',
                 )}
               >
                 {l.toUpperCase()}
+                {['edited', 'added'].includes(sentLetterState(app, l) ?? '') && '*'}
               </button>
             ))}
           </span>

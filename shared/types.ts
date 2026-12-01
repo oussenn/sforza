@@ -533,6 +533,10 @@ export interface Application {
   formAnswers?: FormAnswer[]
   /** stage changes, oldest first */
   history: { stage: Stage; at: string }[]
+  /** the letters as they were when the card was first sent, per language; kept unchanged by later edits */
+  sentLetters?: Partial<Record<Lang, SentLetter>>
+  /** changes to the letters after the card was sent, oldest first */
+  letterLog?: LetterLogEntry[]
   createdAt: string
   updatedAt: string
 }
@@ -563,6 +567,23 @@ export interface AiCheck {
   aiPercent: number
   at: string
   note?: string
+}
+
+/** A letter as it was sent: the text only (its look follows the card's style). */
+export interface SentLetter {
+  subject: string
+  recipient: string
+  body: string
+  /** when the card was sent (or first seen sent) */
+  at: string
+}
+
+/** One change to a letter of a sent card. */
+export interface LetterLogEntry {
+  lang: Lang
+  at: string
+  /** edited: the text changed; added: a letter in a language that was not sent; removed; restored: back to the sent text */
+  what: 'edited' | 'added' | 'removed' | 'restored'
 }
 
 /** A motivation letter. Sender details and style come from the CV it goes with. */
