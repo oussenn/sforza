@@ -31,7 +31,10 @@
     "AI_MODEL": "claude-opus-5",
     // Spending cap for paid models (US$, UTC day / calendar month); AI buttons stop working once reached
     "AI_DAILY_BUDGET_USD": "0.25",
-    "AI_MONTHLY_BUDGET_USD": "1.00"
+    "AI_MONTHLY_BUDGET_USD": "1.00",
+    // Oldest iOS and Android app versions the API still serves: GET /api/meta tells older ones to update (clients.ts)
+    "MIN_IOS_VERSION": "0.0.0",
+    "MIN_ANDROID_VERSION": "0.0.0"
   },
   // Served on <name>.<account>.workers.dev. For a custom domain add:
   // "routes": [{ "pattern": "cv.example.com", "custom_domain": true }],
@@ -41,5 +44,39 @@
   "preview_urls": false,
   "observability": { "enabled": true },
   // Deletes the data of demo sandboxes that ran out (worker/demo.ts)
-  "triggers": { "crons": ["*/30 * * * *"] }
+  "triggers": { "crons": ["*/30 * * * *"] },
+  "env": {
+    // Staging: its own Worker, database and address, for the iOS and Android apps in development and for trying a
+    // change before it reaches the live site. npm run deploy:staging. Never shares data or secrets with production;
+    // no paid AI key is set there, so its AI runs on the free Workers AI model (or an account's own key).
+    // Bindings and vars are not inherited from the top level, so each is repeated here.
+    "staging": {
+      "name": "sforza-staging",
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "sforza-staging-db",
+          // Replace with the id printed by `npx wrangler d1 create sforza-staging-db`
+          "database_id": "00000000-0000-0000-0000-000000000000"
+        }
+      ],
+      "ai": { "binding": "AI", "remote": true },
+      "browser": { "binding": "BROWSER" },
+      "version_metadata": { "binding": "CF_VERSION_METADATA" },
+      "vars": {
+        "WORKERS_AI_MODEL": "@cf/openai/gpt-oss-120b",
+        "OPENAI_MODEL": "gpt-5.6-luna",
+        "AI_MODEL": "claude-opus-5",
+        "AI_DAILY_BUDGET_USD": "0.25",
+        "AI_MONTHLY_BUDGET_USD": "1.00",
+        "MIN_IOS_VERSION": "0.0.0",
+        "MIN_ANDROID_VERSION": "0.0.0"
+      },
+      // Served on sforza-staging.<account>.workers.dev; a custom domain goes in "routes" as above
+      "workers_dev": true,
+      "preview_urls": false,
+      "observability": { "enabled": true },
+      "triggers": { "crons": ["*/30 * * * *"] }
+    }
+  }
 }

@@ -19,3 +19,6 @@ auth-users.json
 
 # Reference pictures used while designing (not ours to publish)
 design/reference/
+
+# Staging accounts (made for the staging Worker, see wrangler.jsonc env.staging)
+staging-logins.txt

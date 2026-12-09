@@ -241,6 +241,7 @@ Optional:
 - **AI for every account**: `npx wrangler secret put ANTHROPIC_API_KEY` (or `OPENAI_API_KEY`, `GEMINI_API_KEY`). Accounts can also add their own keys under AI. The other secrets in the table under Environment are set the same way.
 - **MCP connector**: `npx wrangler secret put MCP_TOKEN` with 24+ random characters.
 - **Your own domain**: the domain has to be on Cloudflare. In `wrangler.jsonc`, add `"routes": [{ "pattern": "cv.example.com", "custom_domain": true }]`, set `"workers_dev": false` if the workers.dev address should stop working, and deploy. To move to a new domain later, add it as a second route, keep the old one and set `CANONICAL_HOST` to the new host name: visitors move to the new address, and connectors set up on the old one keep working.
+- **A staging copy**: `env.staging` in `wrangler.jsonc` is a second Worker with its own database, for trying changes (and building apps) without touching the live site. Make its database with `npx wrangler d1 create sforza-staging-db`, put the id in `env.staging`, set its secrets with `--env staging` (for example `npx wrangler secret put SESSION_SECRET --env staging`) and deploy it with `npm run deploy:staging`.
 - **Invitations sent by the server**: set up Cloudflare Email Sending for your domain, add `"send_email": [{ "name": "EMAIL" }]` to `wrangler.jsonc` and set `MAIL_FROM` to an address on that domain. Without it, the admin's own mail app sends them.
 
 ## Environment
@@ -293,9 +294,11 @@ Accounts can also come from the `AUTH_USERS` secret: `node scripts/new-logins.mj
 
 JSON over HTTP under `/api`. Sign in with `POST /api/auth/login` (`{ "username", "password" }`), which sets a session cookie. Every write, sign-in included, needs the header `X-Requested-With: fetch`.
 
+Apps sign in with `POST /api/auth/token` instead, which answers with a token to send as `Authorization: Bearer <token>` (no cookie, no `X-Requested-With`), and check `GET /api/meta` for the server's version and the oldest app version it still serves. [docs/apps.md](docs/apps.md) has the details for iOS and Android apps.
+
 | Area | Routes |
 |---|---|
-| Auth | `POST /api/auth/login`, `/logout`, `/setup`, `/join`, `/password`, `/request-access`, `GET /api/auth/me`, `PUT /api/onboarding`, `PUT /api/appearance` |
+| Auth | `POST /api/auth/login`, `/token`, `/token/refresh`, `/logout`, `/setup`, `/join`, `/password`, `/request-access`, `GET /api/auth/me`, `PUT /api/onboarding`, `PUT /api/appearance` |
 | Accounts (admin) | `GET /api/accounts`, `POST /api/accounts/invites`, `DELETE /api/accounts/invites/:id`, `PUT /api/accounts/:username/access`, `POST /api/accounts/requests/:id/invite`, `DELETE /api/accounts/requests/:id` |
 | CVs | `GET/POST /api/resumes`, `GET/PUT/DELETE /api/resumes/:id`, `POST /api/resumes/:id/main`, `GET /api/pdf/:id` (`GET /api/pdf`: the main CV) |
 | Knowledge base | `GET/PUT /api/library` |
@@ -307,6 +310,7 @@ JSON over HTTP under `/api`. Sign in with `POST /api/auth/login` (`{ "username",
 | Files and links | `POST /api/assets` (photo, logo or signature), `GET /api/assets/:id`, `GET /api/share/:kind/:id` (signed download links) |
 | Sync | `GET /api/changes`: one stamp per area, so open pages reload what changed elsewhere |
 | Connector | `GET /api/connector` returns the signed-in account's MCP address |
+| Apps | `GET /api/meta` (public): server version, API version, oldest supported iOS and Android app |
 
 AI routes stream progress as NDJSON. `PUT /api/ai/settings` takes `{ "keys": { "anthropic": "<key>" or null, "openai": "<key>" or null, "gemini": "<key>" or null }, "mode": "auto" or "manual", "provider", "model" }` and answers without the keys.
 

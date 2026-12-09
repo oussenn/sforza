@@ -11,6 +11,8 @@ interface __BaseEnv_Env {
 	AI_MODEL: "claude-opus-5";
 	AI_DAILY_BUDGET_USD: "0.25";
 	AI_MONTHLY_BUDGET_USD: "1.00";
+	MIN_IOS_VERSION?: string;
+	MIN_ANDROID_VERSION?: string;
 	PRIMARY_USER?: string;
 	CANONICAL_HOST?: string;
 	SETUP_TOKEN?: string;

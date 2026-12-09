@@ -6,6 +6,7 @@ import type { AiCheck, AiEvent, AiProviderId, AiStatus, Application, CoverLetter
 import { AI_PROVIDERS, LANGS, LETTER_LAYOUTS } from '@shared/types'
 import { cleanAppearance } from '@shared/appearance'
 import { formAnswersField } from './forms'
+import { meta, parseClient } from './clients'
 import {
   cleanBoard,
   cleanBoardColumns,
@@ -37,14 +38,17 @@ import {
   adminUser,
   checkPrintToken,
   checkShare,
+  bearerToken,
   clearLoginFailures,
   clearSession,
   connectorToken,
   createFirstAccount,
   createInvite,
+  demoAppToken,
   hasAccounts,
   inviteId,
   isLocalRequest,
+  issueAppToken,
   issueDemoSession,
   issueSession,
   joinWithInvite,
@@ -103,7 +107,9 @@ const encoder = new TextEncoder()
 
 // Everything else needs a session. The print and share routes check their own signed token and scope to its account.
 const PUBLIC_API = new Set([
+  '/api/meta',
   '/api/auth/login',
+  '/api/auth/token',
   '/api/auth/logout',
   '/api/auth/me',
   '/api/auth/setup',
@@ -123,7 +129,10 @@ app.use('/api/*', async (c, next) => {
   await db.ensureDb(c.env)
   const path = c.req.path
   // Cookie is SameSite=Strict; writes, sign-in and sign-out included, also need a header no cross-site form can send.
-  if (!['GET', 'HEAD'].includes(c.req.method) && !c.req.header('x-requested-with')) {
+  // The apps' requests carry an Authorization header instead, which no cross-site form can send either, and
+  // POST /api/auth/token sets no cookie: its answer is only readable by the app that asked.
+  const appRequest = bearerToken(c) !== null || path === '/api/auth/token'
+  if (!['GET', 'HEAD'].includes(c.req.method) && !appRequest && !c.req.header('x-requested-with')) {
     return c.json({ error: 'Missing X-Requested-With header' }, 400)
   }
   const isPublic = PUBLIC_API.has(path) || (c.req.method === 'GET' && (path.startsWith('/api/assets/') || path.startsWith('/api/share/')))
@@ -172,11 +181,14 @@ const tooMany = (c: Ctx, wait: number) => c.json({ error: `Too many failed attem
 /** Failed attempts answer a little later, which slows guessing down further. */
 const slowDown = () => new Promise((r) => setTimeout(r, 700))
 
-app.post('/api/auth/login', async (c) => {
+/** How a sign-in is handed over: a session cookie for the web app, a Bearer token for the iOS and Android apps. */
+type SignInMode = 'cookie' | 'token'
+
+async function signIn(c: Ctx, mode: SignInMode) {
   if (!secretConfigured(c.env)) return c.json({ error: NO_SECRET }, 500)
   const { username, password } = await credentials(c)
   const ip = clientIp(c)
-  if (username === DEMO_USER && demoEnabled(c.env)) return demoLogin(c, password, ip)
+  if (username === DEMO_USER && demoEnabled(c.env)) return demoLogin(c, password, ip, mode)
   const wait = await loginLocked(c.env.DB, ip, username)
   if (wait > 0) return tooMany(c, wait)
   const user = await verifyLogin(c.env, username, password.slice(0, 256))
@@ -186,15 +198,40 @@ app.post('/api/auth/login', async (c) => {
     return c.json({ error: 'Wrong username or password' }, 401)
   }
   await clearLoginFailures(c.env.DB, ip, user)
+  if (mode === 'token') return c.json({ ok: true, user, ...(await issueAppToken(c.env, user)) })
   await issueSession(c, user)
   return c.json({ ok: true, user })
+}
+
+app.post('/api/auth/login', (c) => signIn(c, 'cookie'))
+
+/**
+ * Sign-in for the native apps: the same username and password (and the same limits on wrong attempts) as the web
+ * sign-in, answered with { token, expiresAt } instead of a cookie. The app keeps the token in the Keychain (iOS)
+ * or the Keystore (Android) and sends it as "Authorization: Bearer <token>". It lasts 30 days;
+ * POST /api/auth/token/refresh swaps it for a fresh one. A new password or a lock ends it at once.
+ */
+app.post('/api/auth/token', (c) => signIn(c, 'token'))
+
+/** A fresh app token for the one this request carries (not for the web app's cookie, not for a demo sandbox). */
+app.post('/api/auth/token/refresh', async (c) => {
+  if (!bearerToken(c)) return c.json({ error: 'Send the current token as Authorization: Bearer <token>' }, 400)
+  const user = db.ownerOf(c.env)
+  return c.json({ ok: true, user, ...(await issueAppToken(c.env, user)) })
 })
+
+/**
+ * The server's version, its API version and the oldest app versions it still serves. Public: the apps call it at
+ * start, before signing in, with their "X-Client: ios/1.4.0 (42)" header, and ask their user to update when the
+ * answer says update: "required".
+ */
+app.get('/api/meta', (c) => c.json(meta(c.env, parseClient(c.req.header('x-client')))))
 
 /**
  * The public demo: the published password opens a new private sandbox of sample data (demo.ts). Wrong passwords
  * count against the address only, so nobody can lock the demo for everyone else.
  */
-async function demoLogin(c: Ctx, password: string, ip: string) {
+async function demoLogin(c: Ctx, password: string, ip: string, mode: SignInMode) {
   const wait = await loginLocked(c.env.DB, ip, '')
   if (wait > 0) return tooMany(c, wait)
   if (!(await sameSecret(password.slice(0, 256), c.env.DEMO_PASSWORD ?? ''))) {
@@ -204,8 +241,13 @@ async function demoLogin(c: Ctx, password: string, ip: string) {
   }
   const started = await startDemo(c.env, ip)
   if ('error' in started) return c.json({ error: started.error }, 429)
+  const demo = { expiresAt: started.expiresAt }
+  if (mode === 'token') {
+    const token = await demoAppToken(c.env, started.owner, started.expiresAt)
+    return c.json({ ok: true, user: DEMO_USER, token, expiresAt: started.expiresAt, demo })
+  }
   await issueDemoSession(c, started.owner, started.expiresAt)
-  return c.json({ ok: true, user: DEMO_USER, demo: { expiresAt: started.expiresAt } })
+  return c.json({ ok: true, user: DEMO_USER, demo })
 }
 
 app.post('/api/auth/logout', async (c) => {

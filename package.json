@@ -11,6 +11,7 @@
     "build": "tsc -b && vite build",
     "preview": "npm run build && vite preview",
     "deploy": "npm test && npm run build && wrangler deploy",
+    "deploy:staging": "node scripts/staging.mjs",
     "typecheck": "tsc -b",
     "test": "vitest run",
     "cf-typegen": "wrangler types"

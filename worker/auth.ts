@@ -354,16 +354,39 @@ export function clearSession(c: Context<{ Bindings: Env }>): void {
   deleteCookie(c, COOKIE, { path: '/', secure: true })
 }
 
-/** The signed-in username (or demo sandbox, see demo.ts), or null. */
-export async function sessionUser(c: Context<{ Bindings: Env }>): Promise<string | null> {
-  const token = getCookie(c, COOKIE)
-  if (isDemoOwner(token?.split('.')[0])) return verifyDemoToken(c.env, token!)
-  return verifyToken(c.env, token, sessionPayload)
+/* ------------------------------- app tokens ------------------------------- */
+
+// The iOS and Android apps sign in with POST /api/auth/token and send the token as "Authorization: Bearer <token>".
+// It is signed like a session but over its own payload, so a cookie value is no app token and the other way round;
+// a new password or a lock ends it like every other token. Demo sandboxes get a demo token (same as their cookie).
+const appPayload = (user: string, exp: number) => `app:${user}:${exp}`
+
+export async function issueAppToken(env: Env, user: string): Promise<{ token: string; expiresAt: number }> {
+  const token = await makeToken(env, user, MAX_AGE, appPayload)
+  return { token, expiresAt: Number(token.split('.')[1]) }
 }
 
-/** The expiry of this request's session cookie (seconds), 0 without one. */
+export async function demoAppToken(env: Env, owner: string, expiresAt: number): Promise<string> {
+  return `${owner}.${expiresAt}.${await sign(env, demoPayload(owner, expiresAt, await demoStamp(env)))}`
+}
+
+/** The token of an "Authorization: Bearer" header, or null when the request has none. */
+export function bearerToken(c: Context<{ Bindings: Env }>): string | null {
+  const match = /^Bearer\s+(\S+)$/i.exec(c.req.header('authorization') ?? '')
+  return match ? match[1] : null
+}
+
+/** The signed-in username (or demo sandbox, see demo.ts), or null. A Bearer header wins over the cookie. */
+export async function sessionUser(c: Context<{ Bindings: Env }>): Promise<string | null> {
+  const bearer = bearerToken(c)
+  const token = bearer ?? getCookie(c, COOKIE)
+  if (isDemoOwner(token?.split('.')[0])) return verifyDemoToken(c.env, token!)
+  return verifyToken(c.env, token ?? undefined, bearer ? appPayload : sessionPayload)
+}
+
+/** The expiry of this request's token or session cookie (seconds), 0 without one. */
 export function sessionExpiry(c: Context<{ Bindings: Env }>): number {
-  return Number(getCookie(c, COOKIE)?.split('.')[1]) || 0
+  return Number((bearerToken(c) ?? getCookie(c, COOKIE))?.split('.')[1]) || 0
 }
 
 /* ---------------------------------- demo ---------------------------------- */
